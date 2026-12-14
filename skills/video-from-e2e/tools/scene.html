@@ -1,0 +1,462 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { width: 1920px; height: 1080px; overflow: hidden; }
+  body { font-family: -apple-system, "SF Pro Display", "Helvetica Neue", Arial, sans-serif; color: #0f172a; background: #f5f7fa; -webkit-font-smoothing: antialiased; }
+  #background { position: absolute; inset: 0; }
+  #grain { position: absolute; inset: 0; background-image: radial-gradient(rgba(15,23,42,.05) 1px, transparent 1px); background-size: 28px 28px; }
+  #stage { position: absolute; inset: 0; transform-origin: 0 0; will-change: transform; }
+
+  /* Left column, over the stage: a frosted panel appears when the device is zoomed under it */
+  #panel { position: absolute; left: 56px; top: 270px; width: 640px; height: 560px; border-radius: 36px; background: rgba(255,255,255,.74); backdrop-filter: blur(22px) saturate(1.4); box-shadow: 0 30px 60px -30px rgba(15,23,42,.35), inset 0 0 0 1px rgba(255,255,255,.7); opacity: 0; }
+  .persona { position: absolute; left: 110px; top: 330px; display: flex; align-items: center; gap: 20px; opacity: 0; }
+  .persona .icon { width: 76px; height: 76px; border-radius: 22px; display: grid; place-items: center; box-shadow: 0 10px 30px -8px var(--c); background: var(--c); }
+  .persona .icon svg, .card .icon svg { stroke: #fff; fill: none; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+  .persona .icon svg { width: 40px; height: 40px; }
+  .persona .who { font-size: 34px; font-weight: 700; letter-spacing: -.5px; }
+  .persona .what { font-size: 21px; color: #475569; margin-top: 2px; font-weight: 500; }
+  .title { position: absolute; left: 110px; top: 450px; width: 540px; opacity: 0; }
+  .title .text { font-size: 50px; line-height: 1.08; font-weight: 750; letter-spacing: -1.4px; }
+  .title .number { color: var(--c); }
+  #progress { position: absolute; left: 110px; top: 760px; display: flex; gap: 10px; }
+  #progress span { width: 34px; height: 6px; border-radius: 3px; background: rgba(15,23,42,.12); overflow: hidden; position: relative; }
+  #progress span i { position: absolute; inset: 0; background: var(--c, #0f172a); transform-origin: left; transform: scaleX(0); }
+
+  .device { position: absolute; opacity: 0; will-change: transform, opacity; }
+  .shadow { position: absolute; left: 6%; right: 6%; bottom: -34px; height: 60px; background: radial-gradient(closest-side, rgba(15,23,42,.35), transparent); filter: blur(8px); }
+  .viewport { position: relative; overflow: hidden; background: #fff; }
+  .layer { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
+  .layer img { display: block; position: absolute; left: 0; top: 0; }
+  .pointer { position: absolute; left: 0; top: 0; width: 26px; height: 26px; margin: -3px 0 0 -5px; filter: drop-shadow(0 2px 3px rgba(0,0,0,.35)); }
+  .ripple { position: absolute; left: 0; top: 0; border-radius: 50%; pointer-events: none; }
+  .tap { position: absolute; left: 0; top: 0; width: 46px; height: 46px; margin: -23px 0 0 -23px; border-radius: 50%; background: rgba(30,41,59,.28); border: 2px solid rgba(255,255,255,.9); box-shadow: 0 2px 10px rgba(0,0,0,.25); }
+
+  #laptop { left: 660px; top: 115px; width: 1160px; }
+  #laptop .lid { position: relative; width: 1160px; padding: 22px 20px 30px; border-radius: 26px 26px 10px 10px; background: linear-gradient(#232326, #141416); box-shadow: inset 0 0 0 1.5px #4b4b50, inset 0 0 0 3px #0b0b0c, 0 1px 0 #6b6b70; }
+  #laptop .camera { position: absolute; top: 9px; left: 50%; width: 7px; height: 7px; margin-left: -3.5px; border-radius: 50%; background: radial-gradient(circle at 35% 35%, #3d4a66, #0b0d12 70%); }
+  #laptop .browser { border-radius: 6px; overflow: hidden; background: #fff; }
+  #laptop .tabs { height: 34px; background: #dfe3e8; display: flex; align-items: flex-end; padding: 0 12px; gap: 8px; }
+  #laptop .dots { display: flex; gap: 7px; align-self: center; margin-right: 10px; }
+  #laptop .dots b { width: 11px; height: 11px; border-radius: 50%; background: #b7bec7; }
+  #laptop .tab { height: 28px; width: 220px; background: #fff; border-radius: 8px 8px 0 0; font-size: 12.5px; color: #334155; display: flex; align-items: center; gap: 8px; padding: 0 12px; }
+  #laptop .tab.inactive { background: transparent; color: #64748b; }
+  #laptop .tab .favicon { width: 14px; height: 14px; border-radius: 4px; background: linear-gradient(135deg, #ef4444, #f59e0b); }
+  #laptop .toolbar { height: 38px; display: flex; align-items: center; gap: 12px; padding: 0 12px; border-bottom: 1px solid #e2e8f0; }
+  #laptop .toolbar .arrows { color: #94a3b8; font-size: 15px; letter-spacing: 10px; }
+  #laptop .address { flex: 1; height: 26px; border-radius: 13px; background: #f1f5f9; font-size: 13px; color: #334155; display: flex; align-items: center; padding: 0 14px; gap: 8px; }
+  #laptop .viewport { width: 1120px; height: 700px; }
+  #laptop .base { position: relative; margin: -2px 0 0 -50px; width: 1260px; height: 26px; border-radius: 3px 3px 22px 22px / 3px 3px 14px 14px; background: linear-gradient(#e9eaec 0%, #c9cbce 45%, #9c9fa3 100%); box-shadow: inset 0 1px 0 #fff; }
+  #laptop .base::before { content: ''; position: absolute; left: 50%; top: 0; width: 180px; margin-left: -90px; height: 9px; border-radius: 0 0 10px 10px; background: linear-gradient(#b4b6b9, #d3d5d8); }
+
+  #phone { left: 1020px; top: 66px; width: 444px; }
+  #phone .body { position: relative; padding: 13px; border-radius: 62px; background: #0c0c0d; box-shadow: inset 0 0 0 2px #3c3c40, inset 0 0 0 5px #151517, 0 0 0 1.5px #7a7a80, 0 0 0 4px #2a2a2d; }
+  #phone .button { position: absolute; right: -6px; width: 5px; border-radius: 0 3px 3px 0; background: linear-gradient(90deg, #4a4a4f, #2a2a2d); }
+  #phone .screen { position: relative; border-radius: 50px; overflow: hidden; background: #fff; }
+  #phone .status { height: 40px; display: flex; align-items: center; justify-content: space-between; padding: 6px 30px 0 34px; font-size: 15px; font-weight: 600; color: #111; background: #f8fafc; }
+  #phone .status .icons { display: flex; gap: 6px; align-items: center; }
+  #phone .punch { position: absolute; top: 13px; left: 50%; margin-left: -9px; width: 18px; height: 18px; border-radius: 50%; background: radial-gradient(circle at 38% 38%, #2b3550, #050608 65%); z-index: 5; }
+  #phone .urlbar { height: 52px; display: flex; align-items: center; gap: 12px; padding: 0 14px; background: #f8fafc; border-bottom: 1px solid #e2e8f0; }
+  #phone .urlbar .pill { flex: 1; height: 36px; border-radius: 18px; background: #e9edf2; font-size: 14.5px; color: #334155; display: flex; align-items: center; padding: 0 14px; gap: 8px; }
+  #phone .urlbar .count { width: 20px; height: 20px; border: 2px solid #475569; border-radius: 5px; font-size: 11px; font-weight: 700; display: grid; place-items: center; color: #475569; }
+  #phone .viewport { width: 418px; height: 851px; }
+  #phone .gesture { position: absolute; bottom: 8px; left: 50%; width: 120px; margin-left: -60px; height: 5px; border-radius: 3px; background: rgba(15,23,42,.55); z-index: 5; }
+
+  .card { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 34px; opacity: 0; }
+  .card h1 { font-size: 78px; font-weight: 800; letter-spacing: -2.5px; }
+  .card .row { display: flex; gap: 26px; align-items: center; }
+  .card .row .icon { width: 84px; height: 84px; border-radius: 24px; display: grid; place-items: center; background: var(--c); box-shadow: 0 12px 30px -10px var(--c); }
+  .card .row .icon svg { width: 44px; height: 44px; }
+  .card .row .arrow { font-size: 34px; color: #94a3b8; }
+</style>
+</head>
+<body>
+<div id="background"></div>
+<div id="grain"></div>
+<div id="stage">
+  <div id="laptop" class="device">
+    <div class="shadow"></div>
+    <div class="lid">
+      <div class="camera"></div>
+      <div class="browser">
+        <div class="tabs"><div class="dots"><b></b><b></b><b></b></div><div class="tab"><span class="favicon"></span></div></div>
+        <div class="toolbar"><span class="arrows">‹›⟳</span><div class="address">🔒 <span class="url"></span></div></div>
+        <div class="viewport"></div>
+      </div>
+    </div>
+    <div class="base"></div>
+  </div>
+  <div id="phone" class="device">
+    <div class="shadow"></div>
+    <div class="body">
+      <div class="button" style="top: 190px; height: 64px"></div>
+      <div class="button" style="top: 290px; height: 110px"></div>
+      <div class="screen">
+        <div class="punch"></div>
+        <div class="status"><span>9:41</span><span class="icons">
+          <svg width="18" height="14" viewBox="0 0 18 14"><path d="M9 13.5 0.5 4a12 12 0 0 1 17 0z" fill="#111"/></svg>
+          <svg width="16" height="14" viewBox="0 0 16 14"><path d="M15 1v12H1z" fill="#111"/></svg>
+          <svg width="12" height="18" viewBox="0 0 12 18"><rect x="1" y="2.5" width="10" height="15" rx="2" fill="none" stroke="#111" stroke-width="1.5"/><rect x="4" y="0.5" width="4" height="2" rx="1" fill="#111"/><rect x="2.8" y="6" width="6.4" height="10" rx="1" fill="#111"/></svg>
+        </span></div>
+        <div class="urlbar"><div class="pill">🔒 <span class="url"></span></div><div class="count">1</div><span style="color:#475569;font-size:20px">⋮</span></div>
+        <div class="viewport"></div>
+        <div class="gesture"></div>
+      </div>
+    </div>
+  </div>
+</div>
+<div id="panel"></div>
+<div id="left"></div>
+<div id="progress"></div>
+<div id="intro" class="card"></div>
+<div id="outro" class="card"></div>
+
+<script src="motion/timeline.js"></script>
+<script src="plan.js"></script>
+<script>
+// Line icons for the personas (24x24, stroked): PLAN.personas.<key>.icon names one of these, or is
+// the inner markup of a 24x24 <svg> of its own
+const iconLibrary = {
+  briefcase: '<rect x="3" y="7" width="18" height="13" rx="2"/><path d="M8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/><path d="M3 13h18"/><path d="M11 13v2h2v-2"/>',
+  graduation: '<path d="M22 9 12 4 2 9l10 5 10-5z"/><path d="M6 11v5c3 2.5 9 2.5 12 0v-5"/><path d="M22 9v6"/>',
+  music: '<path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/>',
+  user: '<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-7 8-7s8 3 8 7"/>',
+  users: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c0-3.6 2.9-6 6.5-6s6.5 2.4 6.5 6"/><path d="M16 4.6a3.5 3.5 0 0 1 0 6.8"/><path d="M18 14.3c2.2.7 3.5 2.8 3.5 5.7"/>',
+  shield: '<path d="M12 3 4 6v6c0 4.5 3.4 8.2 8 9 4.6-.8 8-4.5 8-9V6z"/><path d="m9 12 2 2 4-4"/>',
+  cart: '<circle cx="9" cy="20" r="1.5"/><circle cx="18" cy="20" r="1.5"/><path d="M2 3h3l2.6 12.4a1 1 0 0 0 1 .8h9.6a1 1 0 0 0 1-.8L21 7H6"/>',
+  wrench: '<path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18l3 3 6.3-6.3a4 4 0 0 0 5.4-5.4l-2.6 2.6-2.4-.6-.6-2.4z"/>',
+  heart: '<path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/>',
+  code: '<path d="m8 8-4 4 4 4"/><path d="m16 8 4 4-4 4"/><path d="m14 5-4 14"/>'
+};
+const personas = PLAN.personas; // who uses each page: who, what (role), color [r, g, b], icon
+const icons = Object.fromEntries(Object.entries(personas).map(([key, p]) =>
+  [key, `<svg viewBox="0 0 24 24">${iconLibrary[p.icon] || p.icon || iconLibrary.user}</svg>`]));
+// What the browser chrome shows: PLAN.site.title (tab) and PLAN.site.url (address bar); a clip may
+// override them with extra.url and extra.tabs
+const site = Object.assign({ title: '', url: '' }, PLAN.site);
+document.documentElement.lang = PLAN.language || 'en';
+const rgb = (c, a = 1) => `rgba(${c[0]},${c[1]},${c[2]},${a})`;
+const deviceOf = (page) => (PLAN.phonePages.includes(page) ? 'phone' : 'laptop');
+// The pages' size in CSS pixels, as recorded (the first page of each device)
+const pageSize = { laptop: [1440, 900], phone: [412, 839] };
+for (const [page, data] of Object.entries(TIMELINE.pages)) {
+  const device = deviceOf(page);
+  if (!pageSize[device].fromRecording) pageSize[device] = Object.assign([data.viewport.width, data.viewport.height], { fromRecording: true });
+}
+const screenWidth = { laptop: 1120, phone: 418 };
+const crossfade = 0.28;
+
+const clamp01 = (x) => Math.min(1, Math.max(0, x));
+const segment = (t, a, b) => clamp01((t - a) / (b - a));
+const easeInOut = (x) => (x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2);
+const easeOut = (x) => 1 - Math.pow(1 - x, 3);
+const easeOutBack = (x) => { const c1 = 1.2, c3 = c1 + 1; return 1 + c3 * Math.pow(x - 1, 3) + c1 * Math.pow(x - 1, 2); };
+const lerp = (a, b, p) => a + (b - a) * p;
+
+// Timeline of clips: each plays a window of one page's recording at a speed
+let clock = PLAN.intro;
+const clips = [];
+PLAN.steps.forEach((step, index) => {
+  step.start = clock;
+  for (const clip of step.clips) {
+    clip.step = index;
+    clip.device = deviceOf(clip.page);
+    clip.seconds = (clip.to - clip.from) / clip.speed;
+    clip.start = clock; clock += clip.seconds; clip.end = clock;
+    clips.push(clip);
+  }
+  step.end = clock;
+});
+const storyEnd = clock;
+window.duration = PLAN.total;
+function runs(key) {
+  const out = [];
+  for (const clip of clips) {
+    const value = key === 'device' ? clip.device : PLAN.steps[clip.step].persona;
+    const last = out[out.length - 1];
+    if (last && last.value === value) last.end = clip.end;
+    else out.push({ value, start: clip.start, end: clip.end });
+  }
+  return out;
+}
+const deviceRuns = runs('device'), personaRuns = runs('persona');
+const clipAt = (t) => clips.find((c) => t < c.end) || clips[clips.length - 1];
+const sourceTime = (clip, t) => clip.from + Math.min(clip.seconds, Math.max(0, t - clip.start)) * clip.speed;
+
+// Frames and pointer events of each page
+const pages = TIMELINE.pages;
+function frameAt(page, s) {
+  const frames = pages[page].frames;
+  let lo = 0, hi = frames.length - 1;
+  if (s <= frames[0][0]) return frames[0][1];
+  while (lo < hi) { const mid = (lo + hi + 1) >> 1; if (frames[mid][0] <= s) lo = mid; else hi = mid - 1; }
+  return frames[lo][1];
+}
+const events = TIMELINE.events;
+function pointerAt(page, s) {
+  const moves = events.filter((e) => e.page === page && e.type === 'move');
+  let previous = null, current = null;
+  for (const m of moves) { if (m.t0 <= s) { previous = current; current = m; } }
+  if (!current) return null;
+  const from = previous || { x: current.x - 120, y: current.y + 160 };
+  const p = easeInOut(segment(s, current.t0, current.t1));
+  return { x: lerp(from.x, current.x, p), y: lerp(from.y, current.y, p) };
+}
+function tapAt(page, s) {
+  const taps = events.filter((e) => e.page === page && e.type === 'tap' && s >= e.t - 0.25 && s <= e.t + 0.45);
+  return taps.length ? taps[taps.length - 1] : null;
+}
+function lastTap(page, s) {
+  let last = null;
+  for (const e of events) if (e.page === page && e.type === 'tap' && e.t <= s + 0.3) last = e;
+  return last;
+}
+
+// DOM
+const left = document.getElementById('left');
+personaRuns.forEach((run) => {
+  const p = personas[run.value];
+  run.element = Object.assign(document.createElement('div'), { className: 'persona' });
+  run.element.style.setProperty('--c', rgb(p.color));
+  run.element.innerHTML = `<div class="icon">${icons[run.value]}</div><div><div class="who">${p.who}</div><div class="what">${p.what}</div></div>`;
+  left.appendChild(run.element);
+});
+const progress = document.getElementById('progress');
+PLAN.steps.forEach((step, index) => {
+  step.element = Object.assign(document.createElement('div'), { className: 'title' });
+  step.element.style.setProperty('--c', rgb(personas[step.persona].color));
+  step.element.innerHTML = `<div class="text"><span class="number">${index + 1}.</span> ${step.title}</div>`;
+  left.appendChild(step.element);
+  step.bar = document.createElement('i');
+  const holder = document.createElement('span');
+  holder.appendChild(step.bar);
+  progress.appendChild(holder);
+});
+const intro = document.getElementById('intro'), outro = document.getElementById('outro');
+const iconRow = (arrows) => `<div class="row">${Object.keys(personas).map((k) => `<div class="icon" style="--c:${rgb(personas[k].color)}">${icons[k]}</div>`).join(arrows ? '<span class="arrow">→</span>' : '')}</div>`;
+intro.innerHTML = `${iconRow(false)}<h1>${PLAN.introText}</h1>`;
+outro.innerHTML = `${iconRow(true)}<h1>${PLAN.outroText}</h1>`;
+
+// Two layers per device (for crossfades), each with the frame and the pointer or the tap
+const devices = {};
+for (const name of ['laptop', 'phone']) {
+  const element = document.getElementById(name);
+  const viewport = element.querySelector('.viewport');
+  const rect = viewport.getBoundingClientRect();
+  const k = screenWidth[name] / pageSize[name][0];
+  const layers = [0, 1].map(() => {
+    const layer = Object.assign(document.createElement('div'), { className: 'layer' });
+    layer.style.width = pageSize[name][0] + 'px';
+    layer.style.height = pageSize[name][1] + 'px';
+    layer.style.transform = `scale(${k})`;
+    const img = document.createElement('img');
+    img.style.width = pageSize[name][0] + 'px';
+    layer.appendChild(img);
+    const mask = document.createElement('div');
+    Object.assign(mask.style, { position: 'absolute', background: '#fff', display: 'none' });
+    layer.appendChild(mask);
+    const ripple = Object.assign(document.createElement('div'), { className: 'ripple' });
+    layer.appendChild(ripple);
+    let marker;
+    if (name === 'laptop') {
+      marker = Object.assign(document.createElement('div'), { className: 'pointer' });
+      marker.innerHTML = '<svg viewBox="0 0 24 24" width="26" height="26"><path d="M4 2.5v17.2l4.6-4.4 2.9 6.6 3-1.3-2.8-6.5h6.4z" fill="#111" stroke="#fff" stroke-width="1.6" stroke-linejoin="round"/></svg>';
+    } else {
+      marker = Object.assign(document.createElement('div'), { className: 'tap' });
+    }
+    layer.appendChild(marker);
+    viewport.appendChild(layer);
+    return { layer, img, mask, ripple, marker, src: null };
+  });
+  devices[name] = { element, viewport, k, origin: [rect.left, rect.top], layers, url: element.querySelector('.url'), tabs: element.querySelector('.tabs') };
+}
+
+// Camera: one steady framing per clip (the area its pointer or taps cover), eased from one to the next
+function clipFraming(clip) {
+  const device = devices[clip.device];
+  const [width, height] = pageSize[clip.device];
+  let points = [];
+  if (Array.isArray(clip.focus)) points = [{ x: clip.focus[0], y: clip.focus[1] }];
+  else if (clip.device === 'laptop') {
+    for (let i = 0; i <= 40; i++) { const p = pointerAt(clip.page, clip.from + (clip.to - clip.from) * i / 40); if (p) points.push(p); }
+  } else {
+    const first = lastTap(clip.page, clip.from);
+    if (first) points.push(first);
+    for (const e of events) if (e.page === clip.page && e.type === 'tap' && e.t >= clip.from && e.t <= clip.to) points.push(e);
+  }
+  if (!points.length) points = [{ x: width / 2, y: height / 2 }];
+  const xs = points.map((p) => p.x), ys = points.map((p) => p.y);
+  const x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
+  // Zoom no further than what keeps the whole area of action in view
+  const fit = Math.min(1000 / ((x1 - x0) * device.k + 160), 760 / ((y1 - y0) * device.k + 160));
+  const zoom = 1 + (Math.max(1, Math.min(clip.zoom ?? 1, fit)) - 1) * PLAN.zoomScale;
+  const x = (x0 + x1) / 2, y = (y0 + y1) / 2;
+  return { x: device.origin[0] + x * device.k, y: device.origin[1] + y * device.k, zoom };
+}
+const cameraKeys = [];
+{
+  const hold = (clip) => Math.min(0.7, clip.seconds * 0.3);
+  cameraKeys.push({ t: 0, ...clipFraming(clips[0]), zoom: 1 }, { t: PLAN.intro + 0.4, ...clipFraming(clips[0]), zoom: 1 });
+  clips.forEach((clip, i) => {
+    const framing = clipFraming(clip);
+    const previous = clips[i - 1];
+    if (previous && previous.device !== clip.device) {
+      cameraKeys.push({ t: clip.start - 0.05, ...clipFraming(previous), zoom: 1 }, { t: clip.start + 0.05, ...framing, zoom: 1 });
+    }
+    const a = i === 0 ? PLAN.intro + 1.4 : clip.start + hold(clip), b = clip.end - hold(clip);
+    cameraKeys.push({ t: Math.min(a, b), ...framing }, { t: Math.max(a, b), ...framing });
+  });
+  cameraKeys.push({ t: storyEnd, ...clipFraming(clips[clips.length - 1]) });
+  cameraKeys.sort((p, q) => p.t - q.t);
+}
+const smoother = (p) => p * p * p * (p * (p * 6 - 15) + 10);
+function camera(t) {
+  let i = 0;
+  while (i < cameraKeys.length - 2 && cameraKeys[i + 1].t <= t) i++;
+  const a = cameraKeys[i], b = cameraKeys[i + 1];
+  const p = smoother(clamp01((t - a.t) / Math.max(0.001, b.t - a.t)));
+  return { x: lerp(a.x, b.x, p), y: lerp(a.y, b.y, p), zoom: lerp(a.zoom, b.zoom, p) };
+}
+
+async function render(t) {
+  // Background tinted by whoever is using the app
+  let colour = personas[personaRuns[0].value].color;
+  for (let i = 0; i < personaRuns.length; i++) {
+    const run = personaRuns[i];
+    if (t >= run.start - 0.3) {
+      const previous = i ? personas[personaRuns[i - 1].value].color : colour;
+      const p = easeInOut(segment(t, run.start - 0.3, run.start + 0.4));
+      colour = previous.map((c, k) => lerp(c, personas[run.value].color[k], p));
+    }
+  }
+  const drift = t * 6;
+  document.getElementById('background').style.background =
+    `radial-gradient(1200px 900px at ${1500 + drift}px ${300 - drift / 2}px, ${rgb(colour, 0.22)}, transparent 70%),` +
+    `radial-gradient(900px 700px at ${200 - drift}px 1000px, ${rgb(colour, 0.12)}, transparent 70%), #f5f7fa`;
+
+  const introIn = easeOut(segment(t, 0.05, 0.6)), introOut = easeInOut(segment(t, PLAN.intro - 0.5, PLAN.intro - 0.05));
+  intro.style.opacity = introIn * (1 - introOut);
+  intro.style.transform = `translateY(${(1 - introIn) * 30 - introOut * 40}px) scale(${1 - introOut * 0.04})`;
+  const outroIn = easeOut(segment(t, storyEnd + 0.1, storyEnd + 0.6));
+  outro.style.opacity = outroIn;
+  outro.style.transform = `translateY(${(1 - outroIn) * 30}px)`;
+
+  for (const run of personaRuns) {
+    const enter = easeOutBack(segment(t, run.start, run.start + 0.55));
+    const leave = easeInOut(segment(t, run.end - 0.3, run.end));
+    run.element.style.opacity = segment(t, run.start, run.start + 0.35) * (1 - leave);
+    run.element.style.transform = `translateX(${(1 - enter) * -40}px) translateY(${leave * -16}px)`;
+  }
+  PLAN.steps.forEach((step) => {
+    const enter = easeOut(segment(t, step.start + 0.08, step.start + 0.6));
+    const leave = easeInOut(segment(t, step.end - 0.3, step.end));
+    step.element.style.opacity = enter * (1 - leave);
+    step.element.style.transform = `translateY(${(1 - enter) * 34 - leave * 22}px)`;
+    step.bar.style.transform = `scaleX(${segment(t, step.start, step.end)})`;
+    step.bar.style.setProperty('--c', rgb(personas[step.persona].color));
+  });
+  progress.style.opacity = segment(t, PLAN.intro, PLAN.intro + 0.5) * (1 - segment(t, storyEnd, storyEnd + 0.4));
+
+  // Devices enter from below and leave downwards
+  for (const name of ['laptop', 'phone']) {
+    let presence = 0, leaving = 0;
+    for (const run of deviceRuns.filter((r) => r.value === name)) {
+      if (t >= run.start - 0.25 && t <= run.end + 0.15) {
+        presence = segment(t, run.start - 0.25, run.start + 0.5);
+        leaving = segment(t, run.end - 0.35, run.end + 0.15);
+      }
+    }
+    const element = devices[name].element;
+    const inP = easeOutBack(presence), outP = easeInOut(leaving);
+    const visible = clamp01(presence * 2) * (1 - outP);
+    element.style.opacity = visible;
+    element.style.visibility = visible > 0 ? 'visible' : 'hidden';
+    const float = Math.sin(t * 0.9) * 3;
+    element.style.transform = `translateY(${(1 - inP) * 160 + outP * 120 + float}px) scale(${lerp(0.9, 1, inP) - outP * 0.06})`;
+  }
+
+  // Screens: the clip playing, and the one before it fading out on the same device
+  const decodes = [];
+  const current = clipAt(t);
+  const index = clips.indexOf(current);
+  for (const name of ['laptop', 'phone']) {
+    const device = devices[name];
+    let main = current.device === name ? current : null;
+    if (!main) { for (let i = index; i >= 0; i--) if (clips[i].device === name) { main = clips[i]; break; } }
+    if (!main) { main = clips.find((c) => c.device === name); }
+    const mainIndex = clips.indexOf(main);
+    const previous = clips[mainIndex - 1];
+    const fadingIn = previous && previous.device === name && t < main.start + crossfade && t >= main.start;
+    const shown = [[main, fadingIn ? easeInOut(segment(t, main.start, main.start + crossfade)) : 1]];
+    if (fadingIn) shown.unshift([previous, 1]);
+    device.layers.forEach((layer, i) => {
+      const entry = shown[i];
+      if (!entry) { layer.layer.style.opacity = 0; return; }
+      const [clip, opacity] = entry;
+      const s = sourceTime(clip, Math.min(t, clip.end));
+      layer.layer.style.opacity = opacity;
+      layer.layer.style.zIndex = i;
+      const src = `motion/${frameAt(clip.page, s)}`;
+      // extra.mask hides what the real product would not show (development-only UI)
+      if (clip.mask) Object.assign(layer.mask.style, { display: 'block', left: clip.mask[0] + 'px', top: clip.mask[1] + 'px', width: clip.mask[2] + 'px', height: clip.mask[3] + 'px' });
+      else layer.mask.style.display = 'none';
+      if (layer.src !== src) { layer.img.src = src; layer.src = src; decodes.push(layer.img.decode().catch(() => {})); }
+      if (name === 'laptop') {
+        const pointer = clip.cursor === false ? null : pointerAt(clip.page, s);
+        layer.marker.style.opacity = pointer ? 1 : 0;
+        layer.ripple.style.opacity = 0;
+        if (pointer) {
+          const click = events.find((e) => e.page === clip.page && e.type === 'click' && s >= e.t - 0.05 && s <= e.t + 0.45);
+          const press = click ? 1 - 0.12 * Math.sin(Math.PI * segment(s, click.t - 0.05, click.t + 0.2)) : 1;
+          layer.marker.style.transform = `translate(${pointer.x}px, ${pointer.y}px) scale(${press})`;
+          if (click) {
+            const p = segment(s, click.t - 0.05, click.t + 0.45);
+            const size = 14 + 46 * easeOut(p);
+            Object.assign(layer.ripple.style, { opacity: 1 - p, width: size + 'px', height: size + 'px', transform: `translate(${click.x - size / 2}px, ${click.y - size / 2}px)`, border: `3px solid ${rgb(personas[PLAN.steps[clip.step].persona].color, 0.85)}` });
+          }
+        }
+      } else {
+        const tap = tapAt(clip.page, s);
+        layer.marker.style.opacity = 0;
+        layer.ripple.style.opacity = 0;
+        if (tap) {
+          const p = segment(s, tap.t - 0.25, tap.t + 0.45);
+          const press = p < 0.35 ? easeOut(p / 0.35) : 1 - easeInOut((p - 0.35) / 0.65);
+          layer.marker.style.opacity = press;
+          layer.marker.style.transform = `translate(${tap.x}px, ${tap.y}px) scale(${1.25 - 0.25 * press})`;
+          const q = segment(s, tap.t, tap.t + 0.45);
+          const size = 30 + 50 * easeOut(q);
+          Object.assign(layer.ripple.style, { opacity: q > 0 ? 0.8 * (1 - q) : 0, width: size + 'px', height: size + 'px', transform: `translate(${tap.x - size / 2}px, ${tap.y - size / 2}px)`, border: '3px solid rgba(255,255,255,.95)', boxShadow: '0 0 0 2px rgba(15,23,42,.25)' });
+        }
+      }
+    });
+    if (device.url.textContent !== (main.url || site.url)) device.url.textContent = main.url || site.url;
+    // Browser tabs on the laptop: extra.tabs lists their titles, extra.activeTab the one shown
+    if (device.tabs) {
+      const titles = main.tabs || [site.title];
+      const key = titles.join('|') + '#' + (main.activeTab || 0);
+      if (device.tabs.dataset.key !== key) {
+        device.tabs.dataset.key = key;
+        device.tabs.innerHTML = '<div class="dots"><b></b><b></b><b></b></div>' + titles.map((title, i) => `<div class="tab${i === (main.activeTab || 0) ? '' : ' inactive'}"><span class="favicon"></span>${title}</div>`).join('');
+      }
+    }
+  }
+
+  // Camera: the whole device zooms towards the action
+  const cam = camera(Math.min(t, storyEnd - 0.001));
+  const settle = t > storyEnd ? 1 - easeInOut(segment(t, storyEnd - 0.2, storyEnd + 0.3)) : 1;
+  const z = 1 + (cam.zoom - 1) * settle;
+  const pull = clamp01((z - 1) / 0.35);
+  const target = PLAN.anchor;
+  const px = cam.x + (target[0] - cam.x) * pull, py = cam.y + (target[1] - cam.y) * pull;
+  document.getElementById('stage').style.transform = `translate(${px - cam.x * z}px, ${py - cam.y * z}px) scale(${z})`;
+  document.getElementById('panel').style.opacity = clamp01((z - 1.02) / 0.15) * (t > PLAN.intro ? 1 : 0) * (1 - segment(t, storyEnd, storyEnd + 0.3));
+  await Promise.all(decodes);
+}
+window.render = render;
+window.ready = Promise.resolve();
+</script>
+</body>
+</html>
