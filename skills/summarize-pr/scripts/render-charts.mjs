@@ -2,7 +2,7 @@
 // Usage: node render-charts.mjs <page.html> [<out dir>]
 // Saves chart-<n>.png for each chart and prints every label or line that overlaps, and every text wider than its box.
 // Exits with 1 if it finds any. Needs puppeteer-core: npm install --prefix <the folder of this script>
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs"
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs"
 import { dirname, join, resolve } from "node:path"
 import { fileURLToPath } from "node:url"
 
@@ -29,9 +29,13 @@ writeFileSync(
 	`<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1"></head><body>\n${readFileSync(pagePath, "utf8")}\n</body></html>`,
 )
 
+// The second path is the Chromium that Claude Code on the web installs.
+const chromePaths = ["/Applications/Google Chrome.app/Contents/MacOS/Google Chrome", "/opt/pw-browsers/chromium"]
 const browser = await puppeteer.launch({
-	executablePath: process.env.CHROME_PATH ?? "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
+	executablePath: process.env.CHROME_PATH ?? chromePaths.find(path => existsSync(path)) ?? chromePaths[0],
 	headless: true,
+	// Chrome refuses to start its sandbox as root, which is the user in most containers.
+	args: process.getuid?.() === 0 ? ["--no-sandbox"] : [],
 })
 const problems = []
 try {
