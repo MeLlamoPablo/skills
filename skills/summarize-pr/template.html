@@ -609,7 +609,7 @@ figure.diff > .thread { display: none; }
 script[type="text/plain"] { display: none; }
 
 /* Narrow windows: the section index goes above the content as one row. */
-@media (max-width: 860px) {
+@media (max-width: 1000px) {
 	.page {
 		grid-template-columns: minmax(0, 1fr);
 		gap: 0;
@@ -1424,7 +1424,7 @@ const viewToggle = document.getElementById("view-toggle")
 const layoutButtons = [...viewToggle.querySelectorAll("button")]
 // On a phone, each side of a split diff is too narrow to read, so the diffs are unified and the control is hidden. The
 // viewer's choice stays for a wider window. This is the width where the section index goes above the content.
-const narrowScreen = matchMedia("(max-width: 860px)")
+const narrowScreen = matchMedia("(max-width: 1000px)")
 
 function readDiffStyle() {
 	try {
